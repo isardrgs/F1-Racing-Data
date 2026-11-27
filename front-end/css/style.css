@@ -401,3 +401,11 @@ img { max-width: 100%; }
     .panel-title { font-size: 1.6rem; }
     .circuit-container { min-height: 200px; }
 }
+
+.circuit-svg {
+    width: 100%;
+    max-width: 520px;
+    height: auto;
+    max-height: 450px;
+    filter: drop-shadow(0 0 10px rgba(225, 6, 0, 0.4));
+}

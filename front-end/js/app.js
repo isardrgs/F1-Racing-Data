@@ -16,37 +16,86 @@ for (let ano = anoAtual; ano >= 2020; ano--) {
     anoSelect.appendChild(option);
 }
 
-// DICIONÁRIO DE IMAGENS ESTÁTICAS (Convertido para PNG)
-function obterImagemCircuito(gp) {
+// TRAÇADOS DOS CIRCUITOS: GeoJSON público (bacinger/f1-circuits) desenhado em SVG, sem depender de imagens externas.
+const CIRCUITOS_URL = 'https://raw.githubusercontent.com/bacinger/f1-circuits/master/f1-circuits.geojson';
+
+// Nome do GP (em inglês, como vem da API) -> id do circuito no GeoJSON. Ordem importa (mais específico primeiro).
+const CIRCUITOS_POR_GP = [
+    ['bahrain', 'bh-2002'], ['sakhir', 'bh-2002'], ['saudi', 'sa-2021'], ['australia', 'au-1953'],
+    ['emilia', 'it-1953'], ['miami', 'us-2022'], ['monaco', 'mc-1929'], ['barcelona', 'es-1991'],
+    ['madrid', 'es-2026'], ['canad', 'ca-1978'], ['austria', 'at-1969'], ['styrian', 'at-1969'],
+    ['british', 'gb-1948'], ['70th', 'gb-1948'], ['hungar', 'hu-1986'], ['belgia', 'be-1925'],
+    ['dutch', 'nl-1948'], ['italian', 'it-1922'], ['tuscan', 'it-1914'], ['azerbaijan', 'az-2016'],
+    ['singapore', 'sg-2008'], ['las vegas', 'us-2023'], ['united states', 'us-2012'],
+    ['mexic', 'mx-1962'], ['são paulo', 'br-1940'], ['sao paulo', 'br-1940'], ['brazil', 'br-1940'],
+    ['qatar', 'qa-2004'], ['abu dhabi', 'ae-2009'], ['japan', 'jp-1962'], ['chin', 'cn-2004'],
+    ['russia', 'ru-2014'], ['turk', 'tr-2005'], ['portug', 'pt-2008'], ['eifel', 'de-1927'],
+    ['french', 'fr-1969'], ['german', 'de-1932'],
+];
+
+function idCircuito(gp, ano) {
     const nome = gp.toLowerCase();
-    if(nome.includes('bahrain')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Bahrain_International_Circuit--Grand_Prix_Layout.svg/1024px-Bahrain_International_Circuit--Grand_Prix_Layout.svg.png';
-    if(nome.includes('saudi')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Jeddah_Street_Circuit_2021.svg/1024px-Jeddah_Street_Circuit_2021.svg.png';
-    if(nome.includes('australian')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Melbourne_Grand_Prix_Circuit_2021.svg/1024px-Melbourne_Grand_Prix_Circuit_2021.svg.png';
-    if(nome.includes('emilia')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Imola_2008.svg/1024px-Imola_2008.svg.png';
-    if(nome.includes('miami')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Miami_International_Autodrome_layout.svg/1024px-Miami_International_Autodrome_layout.svg.png';
-    if(nome.includes('monaco')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Monte_Carlo_Formula_1_track_map.svg/1024px-Monte_Carlo_Formula_1_track_map.svg.png';
-    if(nome.includes('spanish')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Circuit_de_Catalunya_2021.svg/1024px-Circuit_de_Catalunya_2021.svg.png';
-    if(nome.includes('canadian')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Circuit_Gilles_Villeneuve_2002.svg/1024px-Circuit_Gilles_Villeneuve_2002.svg.png';
-    if(nome.includes('austrian')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Red_Bull_Ring_2016.svg/1024px-Red_Bull_Ring_2016.svg.png';
-    if(nome.includes('british')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/03/Silverstone_Circuit_2020.svg/1024px-Silverstone_Circuit_2020.svg.png';
-    if(nome.includes('hungarian')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Hungaroring.svg/1024px-Hungaroring.svg.png';
-    if(nome.includes('belgian')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Spa-Francorchamps_of_Belgium.svg/1024px-Spa-Francorchamps_of_Belgium.svg.png';
-    if(nome.includes('dutch')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/Zandvoort_Circuit_2020.svg/1024px-Zandvoort_Circuit_2020.svg.png';
-    if(nome.includes('italian')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Monza_track_map.svg/1024px-Monza_track_map.svg.png';
-    if(nome.includes('azerbaijan')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Baku_Formula_One_circuit_map.svg/1024px-Baku_Formula_One_circuit_map.svg.png';
-    if(nome.includes('singapore')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/Singapore_Street_Circuit_2023.svg/1024px-Singapore_Street_Circuit_2023.svg.png';
-    if(nome.includes('united states')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/Austin_circuit.svg/1024px-Austin_circuit.svg.png';
-    if(nome.includes('mexican') || nome.includes('mexico')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Aut%C3%B3dromo_Hermanos_Rodr%C3%ADguez_2015.svg/1024px-Aut%C3%B3dromo_Hermanos_Rodr%C3%ADguez_2015.svg.png';
-    if(nome.includes('são paulo') || nome.includes('brazilian')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/Circuit_Interlagos.svg/1024px-Circuit_Interlagos.svg.png';
-    if(nome.includes('las vegas')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Las_Vegas_Street_Circuit_2023.svg/1024px-Las_Vegas_Street_Circuit_2023.svg.png';
-    if(nome.includes('qatar')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Losail_International_Circuit.svg/1024px-Losail_International_Circuit.svg.png';
-    if(nome.includes('abu dhabi')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Yas_Marina_Circuit_2021.svg/1024px-Yas_Marina_Circuit_2021.svg.png';
-    if(nome.includes('japanese')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/Suzuka_circuit_map--2005.svg/1024px-Suzuka_circuit_map--2005.svg.png';
-    if(nome.includes('chinese')) return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Shanghai_International_Racing_Circuit_track_map.svg/1024px-Shanghai_International_Racing_Circuit_track_map.svg.png';
-    
-    return ''; 
+    // Em 2026 o GP da Espanha passa a ser em Madrid; o de Barcelona tem nome próprio.
+    if (nome.includes('spanish')) return Number(ano) >= 2026 ? 'es-2026' : 'es-1991';
+    const achado = CIRCUITOS_POR_GP.find(([chave]) => nome.includes(chave));
+    return achado ? achado[1] : null;
 }
 
+let circuitosCache = null;
+async function carregarCircuitos() {
+    if (circuitosCache) return circuitosCache;
+    try {
+        const salvo = localStorage.getItem('f1_circuitos_v1');
+        if (salvo) return (circuitosCache = JSON.parse(salvo));
+    } catch (e) { /* localStorage indisponível */ }
+    const resposta = await fetch(CIRCUITOS_URL);
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const geo = await resposta.json();
+    const mapa = {};
+    geo.features.forEach(f => { mapa[f.properties.id] = f.geometry.coordinates; });
+    circuitosCache = mapa;
+    try { localStorage.setItem('f1_circuitos_v1', JSON.stringify(mapa)); } catch (e) { /* cheio */ }
+    return mapa;
+}
+
+// Converte lon/lat em pontos de um SVG (corrige a distorção horizontal pela latitude).
+function tracadoSvg(coordenadas) {
+    const latMedia = coordenadas.reduce((s, c) => s + c[1], 0) / coordenadas.length;
+    const k = Math.cos(latMedia * Math.PI / 180);
+    const pts = coordenadas.map(([lon, lat]) => [lon * k, -lat]);
+    const xs = pts.map(p => p[0]);
+    const ys = pts.map(p => p[1]);
+    const minX = Math.min(...xs), minY = Math.min(...ys);
+    const largura = Math.max(...xs) - minX || 1;
+    const altura = Math.max(...ys) - minY || 1;
+    const escala = 400 / Math.max(largura, altura);
+    const pad = 20;
+    const d = pts.map(([x, y], i) =>
+        `${i ? 'L' : 'M'}${((x - minX) * escala + pad).toFixed(1)},${((y - minY) * escala + pad).toFixed(1)}`
+    ).join('');
+    const w = (largura * escala + pad * 2).toFixed(0);
+    const h = (altura * escala + pad * 2).toFixed(0);
+    return `<svg class="circuit-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Traçado do circuito" xmlns="http://www.w3.org/2000/svg">` +
+        `<path d="${d}Z" fill="none" stroke="#e10600" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
+async function mostrarCircuito(gp, ano) {
+    const id = idCircuito(gp, ano);
+    if (!id) {
+        circuitoContainer.innerHTML = '<p class="loading">Traçado indisponível.</p>';
+        return;
+    }
+    circuitoContainer.innerHTML = '<p class="loading">Carregando traçado...</p>';
+    try {
+        const mapa = await carregarCircuitos();
+        if (corridaSelect.value !== gp) return; // usuário já trocou de GP
+        if (!mapa[id]) throw new Error('circuito não encontrado');
+        circuitoContainer.innerHTML = tracadoSvg(mapa[id]);
+    } catch (erro) {
+        console.error(erro);
+        if (corridaSelect.value === gp) circuitoContainer.innerHTML = '<p class="loading">Traçado indisponível.</p>';
+    }
+}
 
 function escapeHtml(valor) {
     return String(valor ?? '').replace(/[&<>"']/g, c => ({
@@ -159,21 +208,7 @@ corridaSelect.addEventListener('change', async () => {
     preencherSelect(sessaoSelect, 'Buscando sessões...', []);
     sessaoSelect.disabled = true;
 
-    // INSERÇÃO DO MAPA ESTÁTICO
-    const urlImagem = obterImagemCircuito(gp);
-    if (urlImagem !== '') {
-        circuitoContainer.innerHTML = '';
-        const img = document.createElement('img');
-        img.src = urlImagem;
-        img.alt = `Traçado do ${gp}`;
-        img.className = 'circuit-img';
-        img.onerror = () => {
-            circuitoContainer.innerHTML = '<p class="loading">Traçado indisponível.</p>';
-        };
-        circuitoContainer.appendChild(img);
-    } else {
-        circuitoContainer.innerHTML = '<p class="loading">Traçado indisponível.</p>';
-    }
+    mostrarCircuito(gp, ano);
 
     try {
         const dados = await buscarJson(`${API_BASE_URL}/api/sessoes/${encodeURIComponent(ano)}/${encodeURIComponent(gp)}`);
@@ -218,7 +253,9 @@ btnCarregar.addEventListener('click', async () => {
         }
     } catch (erro) {
         console.error(erro);
-        mensagemTabela('Ocorreu um erro na conexão com o banco de dados esportivo.', '#e10600');
+        const msg = erro.message || '';
+        const amigavel = msg && !/^HTTP|Failed to fetch|NetworkError|Falha na API/.test(msg);
+        mensagemTabela(amigavel ? msg : 'Ocorreu um erro na conexão com o banco de dados esportivo.', '#e10600');
     } finally {
         btnCarregar.disabled = !sessaoSelect.value;
         btnCarregar.textContent = "Carregar Dados";

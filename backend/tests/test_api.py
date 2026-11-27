@@ -70,7 +70,7 @@ def test_sessoes_filtra():
     ev.get.side_effect = lambda k: event.get(k)
     with patch.object(main.fastf1, "get_event", return_value=ev):
         r = client.get("/api/sessoes/2024/Miami Grand Prix").json()
-    assert r["sessoes"] == ["Sprint Qualifying", "Sprint", "Qualifying", "Race"]
+    assert r["sessoes"] == ["Practice 1", "Sprint Qualifying", "Sprint", "Qualifying", "Race"]
 
 
 def test_sessoes_ignora_nan():
@@ -108,3 +108,44 @@ def test_cors_sem_credentials_com_wildcard():
     r = client.get("/api/corridas/2026", headers={"Origin": "https://x.github.io"})
     assert r.headers.get("access-control-allow-origin") == "*"
     assert "access-control-allow-credentials" not in r.headers
+
+
+def _race_session(laps_error=True):
+    results = pd.DataFrame({
+        "Abbreviation": ["LEC", "NOR"], "TeamName": ["Ferrari", "McLaren"], "TeamColor": ["", ""],
+        "Position": [1.0, 2.0], "Time": [pd.Timedelta(seconds=5000.5), pd.Timedelta(seconds=7.25)],
+    })
+    sess = MagicMock(results=results)
+    sess.event = {"RoundNumber": 8}
+    type(sess).laps = property(lambda self: (_ for _ in ()).throw(RuntimeError("DataNotLoaded")))
+    return sess
+
+
+def test_resultado_corrida_sem_voltas_usa_jolpica_e_tempo_de_corrida():
+    main._voltas_rapidas_jolpica.cache_clear()
+    with patch.object(main.fastf1, "get_session", return_value=_race_session()), \
+         patch.object(main, "_voltas_rapidas_jolpica", return_value={"LEC": "1:15.162"}):
+        r = client.get("/api/resultado/2024/Monaco Grand Prix/Race").json()
+    assert r["sucesso"] is True
+    assert r["resultados"][0]["time"] == "1:15.162"      # melhor volta oficial
+    assert r["resultados"][1]["time"] == "+0:07.250"     # sem melhor volta: mostra a diferença
+
+
+def test_resultado_treino_sem_dados_retorna_erro_claro():
+    sess = MagicMock(results=pd.DataFrame())
+    type(sess).laps = property(lambda self: (_ for _ in ()).throw(RuntimeError("x")))
+    with patch.object(main.fastf1, "get_session", return_value=sess):
+        r = client.get("/api/resultado/2024/Monaco Grand Prix/Practice 1").json()
+    assert r["sucesso"] is False and "F1_USERNAME" in r["erro"]
+
+
+def test_resultado_treino_ranking_por_voltas():
+    laps = pd.DataFrame({
+        "Driver": ["VER", "VER", "HAM"], "Team": ["Red Bull Racing"] * 2 + ["Mercedes"],
+        "LapTime": [pd.Timedelta(seconds=80), pd.Timedelta(seconds=79), pd.Timedelta(seconds=78)],
+    })
+    sess = MagicMock(results=pd.DataFrame(), laps=laps)
+    with patch.object(main.fastf1, "get_session", return_value=sess):
+        r = client.get("/api/resultado/2024/Monaco Grand Prix/Practice 1").json()
+    assert [d["driver"] for d in r["resultados"]] == ["HAM", "VER"]
+    assert r["resultados"][1]["time"] == "1:19.000"
