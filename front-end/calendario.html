@@ -35,7 +35,7 @@
                             <th>Data do Evento</th>
                         </tr>
                     </thead>
-                    <tbody id="calendario-corpo">
+                    <tbody id="calendario-corpo" class="calendario">
                         <tr><td colspan="3" class="loading">Buscando calendário na API...</td></tr>
                     </tbody>
                 </table>
@@ -43,14 +43,16 @@
         </div>
     </div>
 
+    <script src="js/config.js"></script>
     <script>
-        // CONFIGURAÇÃO DE PRODUÇÃO: Quando hospedar no Render, mude o endereço abaixo
-        const API_BASE_URL = 'https://f1-racing-data.onrender.com';
+        function esc(v) {
+            return String(v ?? '''').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
 
         async function carregarCalendario() {
             const corpo = document.getElementById('calendario-corpo');
             try {
-                const resposta = await fetch(`${API_BASE_URL}/api/calendario/2026`);
+                const resposta = await fetch(`${API_BASE_URL}/api/calendario/2026`); if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
                 const dados = await resposta.json();
                 
                 if(dados.sucesso) {
@@ -58,9 +60,9 @@
                     dados.calendario.forEach(evento => {
                         const tr = document.createElement('tr');
                         tr.innerHTML = `
-                            <td class="driver-name" style="color: var(--f1-red);">${evento.gp}</td>
-                            <td>${evento.circuito}</td>
-                            <td style="font-weight: 700; color: var(--text-muted); font-size: 1.1rem;">${evento.data}</td>
+                            <td class="driver-name" style="color: var(--f1-red);">${esc(evento.gp)}</td>
+                            <td>${esc(evento.circuito)}</td>
+                            <td style="font-weight: 700; color: var(--text-muted); font-size: 1.1rem;">${esc(evento.data)}</td>
                         `;
                         corpo.appendChild(tr);
                     });

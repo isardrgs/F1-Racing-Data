@@ -1,5 +1,4 @@
-const API_BASE_URL = 'https://f1-racing-data.onrender.com';
-
+// API_BASE_URL vem de js/config.js
 const anoSelect = document.getElementById('ano-select');
 const corridaSelect = document.getElementById('corrida-select');
 const sessaoSelect = document.getElementById('sessao-select');
@@ -48,81 +47,144 @@ function obterImagemCircuito(gp) {
     return ''; 
 }
 
+
+function escapeHtml(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+// Cores vêm da API; só aceita #RGB/#RRGGBB para evitar injeção em style.
+function corSegura(cor) {
+    return /^#[0-9a-fA-F]{3,8}$/.test(cor) ? cor : '#555555';
+}
+
+async function buscarJson(url) {
+    const resposta = await fetch(url);
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    return resposta.json();
+}
+
+function preencherSelect(select, textoPadrao, itens) {
+    select.innerHTML = '';
+    const padrao = document.createElement('option');
+    padrao.value = '';
+    padrao.textContent = textoPadrao;
+    select.appendChild(padrao);
+    itens.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item;
+        option.textContent = item;
+        select.appendChild(option);
+    });
+}
+
 function renderizarTabela(dados) {
-    corpoTabela.innerHTML = ''; 
+    corpoTabela.innerHTML = '';
     dados.resultados.forEach(linha => {
+        const cor = corSegura(linha.color);
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td style="font-weight: bold; color: var(--text-muted);">${linha.pos}</td>
-            <td class="driver-name">${linha.driver}</td>
-            <td>${linha.team}</td>
-            <td><span class="compound-indicator" style="background-color: ${linha.color}; box-shadow: 0 0 6px ${linha.color};"></span></td>
-            <td style="font-family: monospace; font-size: 1.1rem; font-weight: bold;">${linha.time}</td>
+            <td style="font-weight: bold; color: var(--text-muted);">${escapeHtml(linha.pos)}</td>
+            <td class="driver-name">${escapeHtml(linha.driver)}</td>
+            <td>${escapeHtml(linha.team)}</td>
+            <td><span class="compound-indicator" style="background-color: ${cor}; box-shadow: 0 0 6px ${cor};"></span></td>
+            <td style="font-family: monospace; font-size: 1.1rem; font-weight: bold;">${escapeHtml(linha.time)}</td>
         `;
         corpoTabela.appendChild(tr);
     });
 }
 
+function mensagemTabela(texto, cor) {
+    corpoTabela.innerHTML = '';
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 5;
+    td.className = 'loading';
+    td.style.color = cor;
+    td.style.padding = '30px';
+    td.textContent = texto;
+    tr.appendChild(td);
+    corpoTabela.appendChild(tr);
+}
+
+// Evita que respostas atrasadas de uma seleção antiga sobrescrevam a atual.
+let tokenAno = 0;
+let tokenGp = 0;
+
 anoSelect.addEventListener('change', async () => {
     const ano = anoSelect.value;
-    sessaoSelect.innerHTML = '<option value="">Aguardando GP...</option>';
+    const token = ++tokenAno;
+    tokenGp++;
+    preencherSelect(sessaoSelect, 'Aguardando GP...', []);
     sessaoSelect.disabled = true;
     btnCarregar.disabled = true;
-    if (!ano) return;
+    if (!ano) {
+        preencherSelect(corridaSelect, 'Aguardando ano...', []);
+        corridaSelect.disabled = true;
+        return;
+    }
 
-    corridaSelect.innerHTML = '<option value="">Buscando calendário...</option>';
+    preencherSelect(corridaSelect, 'Buscando calendário...', []);
     corridaSelect.disabled = true;
 
     try {
-        const resposta = await fetch(`${API_BASE_URL}/api/corridas/${ano}`);
-        const dados = await resposta.json();
-
-        corridaSelect.innerHTML = '<option value="">Selecione o GP</option>';
-        dados.corridas.forEach(corrida => {
-            const option = document.createElement('option');
-            option.value = corrida;
-            option.textContent = corrida;
-            corridaSelect.appendChild(option);
-        });
+        const dados = await buscarJson(`${API_BASE_URL}/api/corridas/${encodeURIComponent(ano)}`);
+        if (token !== tokenAno) return;
+        if (dados.sucesso === false || !Array.isArray(dados.corridas)) throw new Error(dados.erro || 'Resposta inválida');
+        if (dados.corridas.length === 0) {
+            preencherSelect(corridaSelect, 'Nenhum GP encontrado', []);
+            return;
+        }
+        preencherSelect(corridaSelect, 'Selecione o GP', dados.corridas);
         corridaSelect.disabled = false;
     } catch (erro) {
-        corridaSelect.innerHTML = '<option value="">Erro ao carregar</option>';
+        if (token !== tokenAno) return;
+        console.error(erro);
+        preencherSelect(corridaSelect, 'Erro ao carregar', []);
     }
 });
 
 corridaSelect.addEventListener('change', async () => {
     const ano = anoSelect.value;
     const gp = corridaSelect.value;
+    const token = ++tokenGp;
     btnCarregar.disabled = true;
-    if (!gp) return;
+    if (!gp) {
+        preencherSelect(sessaoSelect, 'Aguardando GP...', []);
+        sessaoSelect.disabled = true;
+        return;
+    }
 
-    sessaoSelect.innerHTML = '<option value="">Buscando sessões...</option>';
+    preencherSelect(sessaoSelect, 'Buscando sessões...', []);
     sessaoSelect.disabled = true;
 
     // INSERÇÃO DO MAPA ESTÁTICO
     const urlImagem = obterImagemCircuito(gp);
     if (urlImagem !== '') {
-        circuitoContainer.innerHTML = `<img src="${urlImagem}" alt="Traçado" class="circuit-img" style="filter: invert(1) brightness(0.8) drop-shadow(0 0 10px rgba(225, 6, 0, 0.3)); max-width: 100%; height: auto;">`;
+        circuitoContainer.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = urlImagem;
+        img.alt = `Traçado do ${gp}`;
+        img.className = 'circuit-img';
+        img.onerror = () => {
+            circuitoContainer.innerHTML = '<p class="loading">Traçado indisponível.</p>';
+        };
+        circuitoContainer.appendChild(img);
     } else {
-        circuitoContainer.innerHTML = `<p class="loading" style="font-size:0.8rem; color:#555;">Traçado indisponível.</p>`;
+        circuitoContainer.innerHTML = '<p class="loading">Traçado indisponível.</p>';
     }
 
     try {
-        const resposta = await fetch(`${API_BASE_URL}/api/sessoes/${ano}/${gp}`);
-        const dados = await resposta.json();
-
-        if(dados.sucesso) {
-            sessaoSelect.innerHTML = '<option value="">Selecione a Sessão</option>';
-            dados.sessoes.forEach(sessao => {
-                const option = document.createElement('option');
-                option.value = sessao;
-                option.textContent = sessao;
-                sessaoSelect.appendChild(option);
-            });
-            sessaoSelect.disabled = false;
-        }
+        const dados = await buscarJson(`${API_BASE_URL}/api/sessoes/${encodeURIComponent(ano)}/${encodeURIComponent(gp)}`);
+        if (token !== tokenGp) return;
+        if (!dados.sucesso) throw new Error(dados.erro || 'Falha ao buscar sessões');
+        preencherSelect(sessaoSelect, 'Selecione a Sessão', dados.sessoes);
+        sessaoSelect.disabled = dados.sessoes.length === 0;
     } catch (erro) {
-        sessaoSelect.innerHTML = '<option value="">Erro ao buscar</option>';
+        if (token !== tokenGp) return;
+        console.error(erro);
+        preencherSelect(sessaoSelect, 'Erro ao buscar', []);
     }
 });
 
@@ -134,31 +196,31 @@ btnCarregar.addEventListener('click', async () => {
     const ano = anoSelect.value;
     const gp = corridaSelect.value;
     const sessao = sessaoSelect.value;
+    if (!ano || !gp || !sessao) return;
 
     gpName.textContent = gp.toUpperCase();
     sessionNameSubtitle.textContent = `| ${sessao.toUpperCase()} RESULTS`;
-    
-    corpoTabela.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#ffeb3b; padding:30px;">Baixando resultados oficiais...</td></tr>`;
+
+    mensagemTabela('Baixando resultados oficiais...', '#ffeb3b');
     btnCarregar.disabled = true;
     btnCarregar.textContent = "Carregando...";
 
     try {
-        const resposta = await fetch(`${API_BASE_URL}/api/resultado/${ano}/${gp}/${sessao}`);
-        const dados = await resposta.json();
+        const dados = await buscarJson(
+            `${API_BASE_URL}/api/resultado/${encodeURIComponent(ano)}/${encodeURIComponent(gp)}/${encodeURIComponent(sessao)}`
+        );
 
-        if (dados.sucesso) {
-            if (dados.resultados && dados.resultados.length > 0) {
-                renderizarTabela(dados);
-            } else {
-                corpoTabela.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Sessão incompatível com o banco de dados esportivo no momento.</td></tr>`;
-            }
+        if (!dados.sucesso) throw new Error(dados.erro || 'Falha na API');
+        if (dados.resultados && dados.resultados.length > 0) {
+            renderizarTabela(dados);
         } else {
-            throw new Error(dados.erro);
+            mensagemTabela('Sessão incompatível com o banco de dados esportivo no momento.', 'var(--text-muted)');
         }
     } catch (erro) {
-        corpoTabela.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #e10600;">Ocorreu um erro na conexão com o banco de dados esportivo.</td></tr>`;
+        console.error(erro);
+        mensagemTabela('Ocorreu um erro na conexão com o banco de dados esportivo.', '#e10600');
     } finally {
-        btnCarregar.disabled = false;
+        btnCarregar.disabled = !sessaoSelect.value;
         btnCarregar.textContent = "Carregar Dados";
     }
 });

@@ -349,3 +349,55 @@ td {
         font-size: 1.05rem !important;
     }
 }
+
+/* =========================================
+   CORREÇÕES DE RESPONSIVIDADE
+   ========================================= */
+*, *::before, *::after { box-sizing: border-box; }
+
+img { max-width: 100%; }
+
+/* itens de grid podem estourar a coluna se não tiverem min-width: 0 */
+.dashboard-grid > .panel { min-width: 0; }
+
+.table-container { overflow-x: auto; }
+
+.circuit-img {
+    filter: invert(1) brightness(0.8) drop-shadow(0 0 10px rgba(225, 6, 0, 0.3));
+}
+
+/* Tablets e notebooks pequenos: 2 colunas ficam apertadas */
+@media (max-width: 1024px) {
+    .dashboard-grid { grid-template-columns: 1fr !important; }
+    h1 { font-size: 3rem; }
+}
+
+@media (max-width: 768px) {
+    .navbar { gap: 12px; padding: 10px 12px; }
+
+    .table-container { max-height: none; overflow-x: hidden; padding-right: 0; }
+
+    /* mensagens de carregamento/erro (td com colspan) ocupam o card inteiro */
+    #tabela-corpo tr:has(td[colspan]) { display: block; text-align: center; }
+    #tabela-corpo td[colspan] { grid-area: auto; display: block; text-align: center; padding: 20px 0 !important; }
+
+    /* calendário: cards empilhados */
+    .calendario tr {
+        display: block;
+        background-color: #111111;
+        border: 1px solid #333;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        padding: 12px;
+    }
+    .calendario td { display: block; padding: 3px 0 !important; border: none !important; }
+    .calendario td[colspan] { text-align: center; }
+}
+
+@media (max-width: 480px) {
+    body { padding: 10px; }
+    h1 { font-size: 2.3rem; }
+    .subtitle { font-size: 1rem; }
+    .panel-title { font-size: 1.6rem; }
+    .circuit-container { min-height: 200px; }
+}
